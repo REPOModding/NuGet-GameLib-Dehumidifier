@@ -9,6 +9,9 @@ using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
+using AsmResolver.DotNet;
+using AsmResolver.DotNet.Code.Cil;
+using AsmResolver.PE.DotNet.Cil;
 using BepInEx.AssemblyPublicizer;
 using Build.Schema;
 using Build.Tasks;
@@ -648,6 +651,27 @@ public sealed class ProcessAssembliesTask : AsyncFrostingTaskBase<BuildContext>
             .Combine("ref")
             .Combine(framework.GetShortFolderName());
 
+    private void StripInterfaceMethodBodies(FilePath assemblyPath)
+    {
+        var module = ModuleDefinition.FromBytes(File.ReadAllBytes(assemblyPath.FullPath));
+        var interfaceMethods = module.GetAllTypes()
+            .Where(type => type.IsInterface)
+            .SelectMany(type => type.Methods)
+            .Where(method => method.CilMethodBody != null)
+            .ToArray();
+        if (interfaceMethods.Length == 0) return;
+
+        foreach (var method in interfaceMethods)
+        {
+            var body = method.CilMethodBody = new CilMethodBody(method);
+            body.Instructions.Add(CilOpCodes.Ldnull);
+            body.Instructions.Add(CilOpCodes.Throw);
+            method.NoInlining = true;
+        }
+
+        module.Write(assemblyPath.FullPath);
+    }
+
     private async Task ProcessAndCopyAssemblyForDepotTarget(BuildContext context, SteamGameDistributionDepot depot, NuGetFramework framework, FilePatternMatch fileMatch)
     {
         var filePath = ManagedDirectory(context, depot.DepotId).CombineWithFilePath(fileMatch.Path);
@@ -692,6 +716,8 @@ public sealed class ProcessAssembliesTask : AsyncFrostingTaskBase<BuildContext>
                 processedFilePath.FullPath, 
                 options
             );
+            // AssemblyPublicizer skips interfaces
+            StripInterfaceMethodBodies(processedFilePath);
             processingCompletedSource!.SetResult();
         }
 
@@ -792,7 +818,7 @@ public sealed class MakePackagesTask : AsyncFrostingTaskBase<BuildContext>
         {
             Id = id,
             Version = new NuGetVersion($"{context.TargetVersion.GameVersion}-{BuildContext.DehumidifierVersionDiscriminatorPrefix}.{nextRevision}"),
-            Authors =  context.GameMetadata.NuGet.Authors ?? ["lordfirespeed"],
+            Authors =  context.GameMetadata.NuGet.Authors ?? ["REPOModding"],
             Description = context.GameMetadata.NuGet.Description 
                           + "\n\nGenerated and managed by GameLib Dehumidifier.",
             DependencyGroups = context.TargetVersion.FrameworkTargets.Select(
@@ -806,12 +832,12 @@ public sealed class MakePackagesTask : AsyncFrostingTaskBase<BuildContext>
             )
         };
         
-        metadata.SetProjectUrl("https://github.com/Lordfirespeed/NuGet-GameLib-Dehumidifier");
+        metadata.SetProjectUrl("https://github.com/REPOModding/NuGet-GameLib-Dehumidifier");
 
         ManifestFile[] files = [
             new()
             {
-                Source = "ref/**",
+                Source = Path.Combine("ref", "**"),
                 Target = "ref"
             }
         ];

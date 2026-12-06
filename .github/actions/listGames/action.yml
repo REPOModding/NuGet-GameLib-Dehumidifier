@@ -10,5 +10,4 @@ runs:
     - id: list-all-games
       shell: bash
       run: |
-        identifiers=$(find ./Games/* -maxdepth 0 -type d -exec basename {} \;)
-        echo "games=$(echo "$identifiers" | jq --raw-input | jq --slurp --compact-output)" >> $GITHUB_OUTPUT
+        echo 'games=["repo"]' >> $GITHUB_OUTPUT

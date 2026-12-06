@@ -24,15 +24,15 @@ jobs:
       buildIds: ${{ steps.check-versions.outputs.outdated-version-buildIds }}
     steps: 
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
           filter: tree:0
         
       - name: Setup .NET
-        uses: actions/setup-dotnet@v3
+        uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: "8.0.x"
+          dotnet-version: "10.0.x"
         
       - name: Setup SteamCMD 
         uses: Lordfirespeed/setup-steamcmd@v2
@@ -52,6 +52,7 @@ jobs:
         id: check-versions
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
         run: |
           ./build.sh --target CheckPackageVersionsUpToDate --game ${{ inputs.game }} --steam-username ${{ secrets.steam_username }}
   
@@ -66,4 +67,7 @@ jobs:
     with:
       game: ${{ inputs.game }}
       buildId: ${{ matrix.buildId }}
+    permissions:
+      contents: read
+      id-token: write
     secrets: inherit
