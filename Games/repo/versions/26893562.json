@@ -14,7 +14,7 @@
       "dependencies": [
         {
           "name": "UnityEngine.Modules",
-          "version": "6000.3.17"
+          "version": "6000.3.26"
         },
         {
           "name": "Newtonsoft.JSON",
